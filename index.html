@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>紅樓夢｜繁體原文與詞語註解</title>
+  <meta name="description" content="《紅樓夢》全一百二十回繁體原文、古語註解及逐回白話導讀。">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top"><div class="wrap top-inner">
+    <a class="brand" href="#"><span aria-hidden="true">紅</span> 紅樓夢</a>
+    <nav aria-label="全站導覽"><a href="#contents">章回目錄</a><a href="#retelling">白話導讀</a><a class="source-nav" href="#sources">版本來源</a></nav>
+  </div></header>
+  <main class="wrap">
+    <section class="hero" aria-labelledby="book-title">
+      <div class="hero-copy">
+        <div class="edition"><i></i> 古典小說 · 繁體閱讀本</div>
+        <h1 id="book-title">紅樓夢</h1>
+        <p class="byline">曹雪芹 <span>／</span> 一百二十回本</p>
+        <p class="intro">從一塊無緣補天的石頭，到賈府的一場繁華舊夢。讀原文、查古語，也可以循著逐回白話導讀，重溫全書故事。</p>
+        <div class="actions"><a class="primary" href="#chapter-1">從第一回讀起 <span>→</span></a><a class="secondary" href="#retelling">閱讀白話導讀</a></div>
+      </div>
+      <div class="cover" aria-hidden="true"><div class="cover-border"></div><div class="cover-title">紅樓夢</div><div class="cover-side">石頭記</div><div class="cover-seal">紅樓</div></div>
+    </section>
+
+    <section id="contents" class="section contents" aria-labelledby="contents-title">
+      <div class="section-head"><div><h2 id="contents-title">章回目錄</h2><p>全一百二十回</p></div>
+      <label class="search"><span class="visually-hidden">搜尋章回</span><input id="search" type="search" placeholder="搜尋回目，例如「黛玉」"></label></div>
+      <div id="ranges" class="ranges" aria-label="章回範圍"></div>
+      <p id="search-status" class="visually-hidden" aria-live="polite"></p>
+      <ol id="chapter-list" class="chapter-list"></ol>
+    </section>
+
+    <section class="section reader" id="reader" aria-label="章回閱讀">
+      <div class="section-head reader-head">
+        <div><p id="chapter-number" class="reader-number"></p><h2 id="chapter-title" tabindex="-1">原文閱讀</h2></div>
+        <label class="toggle"><input type="checkbox" id="annotations" checked> 顯示詞語註解</label>
+      </div>
+      <p class="hint" id="annotation-hint">選取有底線的詞語，即可查看現代詞義。回目與正文中出現的註解詞也會列於右側。</p>
+      <div class="reader-grid"><article id="original" aria-label="原文"></article>
+        <aside aria-labelledby="glossary-title" id="glossary-panel"><h3 id="glossary-title">本回詞語</h3><dl id="glossary"></dl></aside></div>
+      <nav class="pager" aria-label="相鄰章回"><a id="previous"></a><a id="next"></a></nav>
+    </section>
+    <section id="retelling" class="section retelling" aria-labelledby="retelling-title">
+      <div class="section-head"><div><h2 id="retelling-title">全書白話導讀</h2><p>從第一回到第一百二十回，以現代中文交代每回主要情節。</p></div></div>
+      <div id="guide-list"></div>
+    </section>
+    <noscript>開啟 JavaScript 後即可切換章回、搜尋回目並查看註解。</noscript>
+  </main>
+  <footer id="sources"><div class="wrap footer-inner"><div><strong>紅樓夢</strong><p>原文與回目採 GitBook 的程高本電子文字，並轉寫為繁體。部分字形、標點和維基文庫版本可能有異。</p></div><div class="sources"><a href="https://zh.wikisource.org/zh-hant/紅樓夢">維基文庫對照 ↗</a><a href="https://github.com/EaconTang/gitbook-hongloumeng/blob/master/catalogue_cgb.md">程高本文字來源 ↗</a></div></div></footer>
+  <dialog id="definition" aria-labelledby="definition-word"><form method="dialog"><button class="dialog-close" aria-label="關閉註解">×</button></form><p class="reader-number">詞語註解</p><h2 id="definition-word"></h2><p id="definition-text"></p></dialog>
+</body>
+</html>
