@@ -94,3 +94,18 @@ dialog h2{font-family:var(--serif);margin:4px 0 8px}
 .translation [role="status"]:empty{display:none}
 .translation button{margin:0 16px 12px}
 #resume-reading{cursor:pointer}
+
+.character-map{background:#f4ecde;border:1px solid var(--line);border-radius:6px;margin-top:16px}
+.character-map summary{padding:10px 14px;cursor:pointer;color:var(--red);font-weight:700}
+#character-count{margin-left:8px;color:var(--soft);font-size:13px;font-weight:400}
+#character-content{padding:0 14px 14px}
+.character-picker{display:flex;flex-wrap:wrap;gap:7px;max-height:11rem;overflow:auto;padding:5px;margin:0 -5px}
+.character-picker button,.character-graph button{border:1px solid var(--line);border-radius:5px;background:var(--card);color:var(--red);padding:4px 9px;font-size:14px;cursor:pointer}
+.character-picker button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:white}
+.character-graph{background:var(--card);border:1px solid var(--line);border-radius:6px;margin-top:12px;padding:14px}
+.character-center{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.character-center h4{margin:0;font:700 20px var(--serif)}
+.character-graph ul{list-style:none;margin:10px 0 0 8px;padding:0}
+.character-edge{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:5px 0 5px 20px;border-left:1px solid #b7937e;font-size:14px}
+.character-edge::before{content:"";position:absolute;top:50%;left:0;width:13px;border-top:1px solid #b7937e}
+.character-graph p{margin-top:8px;color:var(--soft);font-size:14px}

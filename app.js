@@ -22,6 +22,9 @@ let activeBatch = 0;
 let activeChapter = 1;
 let currentText = null;
 let requestId = 0;
+let characterData = null;
+const characterContent = get('character-content');
+const characterCount = get('character-count');
 
 async function read(path, format = 'json') {
   const response = await fetch(path);
@@ -267,6 +270,93 @@ function annotate(node, value, words) {
   node.append(value.slice(end));
 }
 
+function prepareCharacterData({ people, relationships }) {
+  const aliases = new Map();
+  for (const [name, ...otherNames] of people) {
+    for (const alias of [name, ...otherNames]) aliases.set(alias, name);
+  }
+  const pattern = new RegExp(
+    [...aliases.keys()].sort((a, b) => b.length - a.length)
+      .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'),
+    'gu',
+  );
+  return { aliases, pattern, relationships };
+}
+
+function renderCharacterMap() {
+  if (!characterData || !currentText) return;
+
+  const { aliases, pattern, relationships } = characterData;
+  const people = new Map();
+  currentText.forEach((line, paragraph) => {
+    for (const [alias] of line.matchAll(pattern)) {
+      const name = aliases.get(alias);
+      const person = people.get(name);
+      if (!person) people.set(name, { label: alias, paragraph });
+      else if (alias === name) person.label = name;
+    }
+  });
+
+  characterCount.textContent = `辨識到 ${people.size} 人`;
+  if (!people.size) {
+    characterContent.replaceChildren(element('p', '人物資料目前沒有辨識到本回的名字。'));
+    return;
+  }
+
+  const edges = relationships.filter(([a, b, , since = 1]) =>
+    since <= activeChapter && people.has(a) && people.has(b));
+  const picker = element('div');
+  picker.className = 'character-picker';
+  picker.setAttribute('role', 'group');
+  picker.setAttribute('aria-label', '選擇本回人物');
+  const graph = element('div');
+  graph.className = 'character-graph';
+  const buttons = new Map();
+
+  function showPerson(name) {
+    const person = people.get(name);
+    for (const [id, button] of buttons) button.setAttribute('aria-pressed', String(id === name));
+
+    const center = element('div');
+    center.className = 'character-center';
+    const jump = element('button', '跳到首次出現');
+    jump.type = 'button';
+    jump.addEventListener('click', () => jumpToParagraph(original, person.paragraph));
+    center.append(element('h4', person.label), jump);
+
+    const connections = element('ul');
+    for (const [a, b, relation] of edges) {
+      if (a !== name && b !== name) continue;
+      const other = a === name ? b : a;
+      const row = element('li');
+      row.className = 'character-edge';
+      const target = element('button', people.get(other).label);
+      target.type = 'button';
+      target.addEventListener('click', () => {
+        showPerson(other);
+        buttons.get(other).focus();
+      });
+      row.append(element('span', relation), target);
+      connections.append(row);
+    }
+
+    graph.replaceChildren(center, connections.childElementCount
+      ? connections
+      : element('p', '目前沒有收錄此人在本回的關係。'));
+  }
+
+  for (const [name, person] of people) {
+    const button = element('button', person.label);
+    button.type = 'button';
+    button.addEventListener('click', () => showPerson(name));
+    buttons.set(name, button);
+    picker.append(button);
+  }
+
+  characterContent.replaceChildren(picker, graph);
+  showPerson(edges[0]?.[0] ?? people.keys().next().value);
+}
+
 function renderText() {
   const words = new Set();
   chapterTitle.replaceChildren();
@@ -303,6 +393,8 @@ async function selectChapter(n, moveToReader, paragraph = null) {
   original.setAttribute('aria-busy', 'true');
   original.replaceChildren(element('p', '載入原文中…'));
   get('glossary').replaceChildren();
+  characterCount.textContent = '';
+  characterContent.replaceChildren(element('p', '載入本回人物中…'));
   setPager('previous', n - 1, '← 上一回');
   setPager('next', n + 1, '下一回 →');
   renderIndex();
@@ -317,6 +409,7 @@ async function selectChapter(n, moveToReader, paragraph = null) {
     if (currentRequest !== requestId) return;
     currentText = result;
     renderText();
+    renderCharacterMap();
     if (paragraph !== null) jumpToParagraph(original, paragraph);
   } catch (error) {
     if (currentRequest !== requestId) return;
@@ -324,6 +417,7 @@ async function selectChapter(n, moveToReader, paragraph = null) {
     retry.type = 'button';
     retry.addEventListener('click', () => selectChapter(n, false, paragraph));
     original.replaceChildren(element('p', '這一回的原文暫時無法載入。'), retry);
+    characterContent.replaceChildren(element('p', '原文載入後即可查看本回人物。'));
     console.error(error);
   } finally {
     if (currentRequest === requestId) original.removeAttribute('aria-busy');
@@ -337,6 +431,13 @@ function linkedChapter() {
 }
 
 async function init() {
+  read('data/characters.json').then((data) => {
+    characterData = prepareCharacterData(data);
+    renderCharacterMap();
+  }).catch((error) => {
+    get('character-map').hidden = true;
+    console.error(error);
+  });
   const results = await Promise.all([
     read('data/chapters.json'),
     read('data/glossary.txt', 'text'),

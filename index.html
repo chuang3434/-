@@ -39,6 +39,10 @@
         <label class="toggle"><input type="checkbox" id="annotations" checked> 顯示詞語註解</label>
       </div>
       <p class="hint" id="annotation-hint">選取有底線的詞語，即可查看現代詞義。回目與正文中出現的註解詞也會列於右側。</p>
+      <details id="character-map" class="character-map">
+        <summary>本回人物關係圖 <span id="character-count"></span></summary>
+        <div id="character-content"></div>
+      </details>
       <div class="reader-grid"><article id="original" aria-label="原文"></article>
         <aside aria-labelledby="glossary-title" id="glossary-panel"><h3 id="glossary-title">本回詞語</h3><dl id="glossary"></dl></aside></div>
       <nav class="pager" aria-label="相鄰章回"><a id="previous"></a><a id="next"></a></nav>
