@@ -7,6 +7,13 @@ const annotationToggle = get('annotations');
 const definition = get('definition');
 const chapterTitle = get('chapter-title');
 const batchSize = 20;
+const resumeButton = get('resume-reading');
+const progressKey = 'honglou-reading-progress';
+const translationReaders = new Map();
+
+let readingProgress = null;
+let progressTimer;
+let restoring = false;
 
 let titles = [];
 let glossary = new Map();
@@ -37,6 +44,90 @@ function element(tag, value) {
   const node = document.createElement(tag);
   if (value !== undefined) node.textContent = value;
   return node;
+}
+
+function restoreSavedProgress() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(progressKey));
+    if (saved && Number.isInteger(saved.chapter) && titles[saved.chapter - 1] &&
+        Number.isInteger(saved.paragraph) && saved.paragraph >= 0 &&
+        (saved.mode === 'original' || translationReaders.has(saved.chapter) && saved.mode === 'translation')) {
+      readingProgress = saved;
+      updateResumeButton();
+    }
+  } catch {
+    // Reading still works when storage is unavailable.
+  }
+}
+
+function updateResumeButton() {
+  const { chapter, mode } = readingProgress;
+  const label = mode === 'translation' ? '白話譯文' : '原文';
+  resumeButton.textContent = `繼續閱讀・${chapterLabel(chapter)}${label}`;
+  resumeButton.hidden = false;
+}
+
+function markReadingText(node, chapter, mode) {
+  node.dataset.readingChapter = chapter;
+  node.dataset.readingMode = mode;
+}
+
+function saveReadingProgress() {
+  if (restoring || definition.open) return;
+  const y = Math.round(window.innerHeight * 0.25);
+  const paragraph = [...document.querySelectorAll('[data-reading-mode]')]
+    .map((region) => {
+      const rect = region.getBoundingClientRect();
+      if (!rect.width || rect.top > y || rect.bottom <= y) return null;
+      return document.elementFromPoint(rect.left + 4, y)?.closest('[data-reading-paragraph]');
+    })
+    .find(Boolean);
+  if (!paragraph) return;
+
+  const region = paragraph.parentElement;
+  const chapter = Number(region.dataset.readingChapter);
+  const mode = region.dataset.readingMode;
+  const index = Number(paragraph.dataset.readingParagraph);
+  if (readingProgress?.chapter === chapter && readingProgress.mode === mode &&
+      readingProgress.paragraph === index) return;
+
+  readingProgress = { chapter, mode, paragraph: index };
+  updateResumeButton();
+  try {
+    localStorage.setItem(progressKey, JSON.stringify(readingProgress));
+  } catch {
+    // The resume button remains available for the current visit.
+  }
+}
+
+function jumpToParagraph(region, index) {
+  const paragraph = region.children[index] ?? region.firstElementChild;
+  if (!paragraph?.hasAttribute('data-reading-paragraph')) return false;
+
+  paragraph.tabIndex = -1;
+  paragraph.focus({ preventScroll: true });
+  const top = paragraph.getBoundingClientRect().top + window.scrollY
+    - Math.round(window.innerHeight * 0.25) + 2;
+  window.scrollTo({ top, behavior: 'instant' });
+  return true;
+}
+
+async function resumeReading() {
+  if (restoring || !readingProgress) return;
+  const { chapter, mode, paragraph } = readingProgress;
+  restoring = true;
+  try {
+    if (mode === 'translation') {
+      history.pushState(null, '', '#retelling');
+      const content = await translationReaders.get(chapter)();
+      jumpToParagraph(content, paragraph);
+    } else {
+      history.pushState(null, '', chapterPath(chapter));
+      await selectChapter(chapter, true, paragraph);
+    }
+  } finally {
+    restoring = false;
+  }
 }
 
 function renderIndex() {
@@ -83,6 +174,7 @@ function attachTranslation(entry, n) {
   translation.className = 'translation';
   const heading = element('h3', '逐段白話譯文');
   const content = element('div');
+  markReadingText(content, n, 'translation');
   const status = element('p', '載入譯文中…');
   status.setAttribute('role', 'status');
   const retry = element('button', '重新載入譯文');
@@ -91,12 +183,18 @@ function attachTranslation(entry, n) {
   translation.append(heading, content, status, retry);
   entry.append(translation);
 
+  let loading;
+
   async function load() {
     retry.hidden = true;
     status.textContent = '載入譯文中…';
     try {
       const paragraphs = await read(`data/translations/${n}.json`);
-      content.replaceChildren(...paragraphs.map((paragraph) => element('p', paragraph)));
+      content.replaceChildren(...paragraphs.map((value, index) => {
+        const paragraph = element('p', value);
+        paragraph.dataset.readingParagraph = index;
+        return paragraph;
+      }));
       status.textContent = '';
     } catch (error) {
       status.textContent = '目前無法載入這一回的譯文。';
@@ -105,13 +203,19 @@ function attachTranslation(entry, n) {
     }
   }
 
-  retry.addEventListener('click', load);
-  function openTranslation() {
-    if (!entry.open) return;
-    entry.removeEventListener('toggle', openTranslation);
-    load();
+  retry.addEventListener('click', () => { loading = load(); });
+  function ensureLoaded() {
+    loading ??= load();
+    return loading;
   }
-  entry.addEventListener('toggle', openTranslation);
+  entry.addEventListener('toggle', () => {
+    if (entry.open) ensureLoaded();
+  });
+  translationReaders.set(n, async () => {
+    entry.open = true;
+    await ensureLoaded();
+    return content;
+  });
 }
 
 function renderGuides(guides, translatedChapters) {
@@ -171,8 +275,10 @@ function renderText() {
   get('annotation-hint').hidden = !annotationToggle.checked;
 
   if (!currentText) return;
-  const paragraphs = currentText.map((line) => {
+  markReadingText(original, activeChapter, 'original');
+  const paragraphs = currentText.map((line, index) => {
     const paragraph = element('p');
+    paragraph.dataset.readingParagraph = index;
     annotate(paragraph, line, words);
     return paragraph;
   });
@@ -188,7 +294,7 @@ function setPager(id, n, label) {
   link.textContent = `${label}　${chapterLabel(n)}`;
 }
 
-async function selectChapter(n, moveToReader) {
+async function selectChapter(n, moveToReader, paragraph = null) {
   const currentRequest = ++requestId;
   activeChapter = n;
   activeBatch = Math.floor((n - 1) / batchSize);
@@ -201,7 +307,7 @@ async function selectChapter(n, moveToReader) {
   setPager('next', n + 1, '下一回 →');
   renderIndex();
   renderText();
-  if (moveToReader) {
+  if (moveToReader && paragraph === null) {
     get('reader').scrollIntoView();
     chapterTitle.focus({ preventScroll: true });
   }
@@ -211,11 +317,12 @@ async function selectChapter(n, moveToReader) {
     if (currentRequest !== requestId) return;
     currentText = result;
     renderText();
+    if (paragraph !== null) jumpToParagraph(original, paragraph);
   } catch (error) {
     if (currentRequest !== requestId) return;
     const retry = element('button', '重新載入本回');
     retry.type = 'button';
-    retry.addEventListener('click', () => selectChapter(n, false));
+    retry.addEventListener('click', () => selectChapter(n, false, paragraph));
     original.replaceChildren(element('p', '這一回的原文暫時無法載入。'), retry);
     console.error(error);
   } finally {
@@ -244,6 +351,13 @@ async function init() {
 
   renderRanges();
   renderGuides(guides, translatedChapters);
+  restoreSavedProgress();
+  resumeButton.addEventListener('click', resumeReading);
+  addEventListener('scroll', () => {
+    clearTimeout(progressTimer);
+    progressTimer = setTimeout(saveReadingProgress, 120);
+  }, { passive: true });
+  addEventListener('pagehide', saveReadingProgress);
   search.addEventListener('input', renderIndex);
   annotationToggle.addEventListener('change', renderText);
   get('reader').addEventListener('click', (event) => {
@@ -272,7 +386,9 @@ async function init() {
   });
 
   const n = linkedChapter();
-  await selectChapter(n ?? 1, n !== null);
+  const paragraph = readingProgress?.mode === 'original' && readingProgress.chapter === n
+    ? readingProgress.paragraph : null;
+  await selectChapter(n ?? 1, n !== null, paragraph);
 }
 
 init().catch((error) => {

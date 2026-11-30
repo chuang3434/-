@@ -93,3 +93,4 @@ dialog h2{font-family:var(--serif);margin:4px 0 8px}
 .guide-label{display:inline-block;margin-left:10px;color:var(--red);font:700 12px var(--sans)}
 .translation [role="status"]:empty{display:none}
 .translation button{margin:0 16px 12px}
+#resume-reading{cursor:pointer}
