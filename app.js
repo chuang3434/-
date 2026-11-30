@@ -78,26 +78,58 @@ function renderRanges() {
   }
 }
 
-function renderGuides(guides, opening) {
+function attachTranslation(entry, n) {
+  const translation = element('section');
+  translation.className = 'translation';
+  const heading = element('h3', '逐段白話譯文');
+  const content = element('div');
+  const status = element('p', '載入譯文中…');
+  status.setAttribute('role', 'status');
+  const retry = element('button', '重新載入譯文');
+  retry.type = 'button';
+  retry.hidden = true;
+  translation.append(heading, content, status, retry);
+  entry.append(translation);
+
+  async function load() {
+    retry.hidden = true;
+    status.textContent = '載入譯文中…';
+    try {
+      const paragraphs = await read(`data/translations/${n}.json`);
+      content.replaceChildren(...paragraphs.map((paragraph) => element('p', paragraph)));
+      status.textContent = '';
+    } catch (error) {
+      status.textContent = '目前無法載入這一回的譯文。';
+      retry.hidden = false;
+      console.error(error);
+    }
+  }
+
+  retry.addEventListener('click', load);
+  function openTranslation() {
+    if (!entry.open) return;
+    entry.removeEventListener('toggle', openTranslation);
+    load();
+  }
+  entry.addEventListener('toggle', openTranslation);
+}
+
+function renderGuides(guides, translatedChapters) {
+  const translated = new Set(translatedChapters);
+  get('translation-status').textContent = `逐段白話譯文已完成 ${translated.size} 回，共 ${titles.length} 回。`;
   const entries = guides.map((guide, i) => {
     const n = i + 1;
     const entry = element('details');
     const summary = element('summary', `${chapterLabel(n)}　${titles[i]}`);
+    const label = element('span', translated.has(n) ? '有逐段譯文' : '情節導讀');
+    label.className = 'guide-label';
+    summary.append(label);
     const body = element('p', guide);
     const link = element('a', '讀原文 →');
     link.href = chapterPath(n);
     body.append(link);
     entry.append(summary, body);
-    if (n === 1) {
-      const excerpt = element('section');
-      excerpt.className = 'opening';
-      excerpt.append(
-        element('h3', '白話翻譯試讀'),
-        element('p', '依原文順序翻譯第一回開頭四段。'),
-        ...opening.map((paragraph) => element('p', paragraph)),
-      );
-      entry.append(excerpt);
-    }
+    if (translated.has(n)) attachTranslation(entry, n);
     return entry;
   });
   get('guide-list').replaceChildren(...entries);
@@ -202,16 +234,16 @@ async function init() {
     read('data/chapters.json'),
     read('data/glossary.txt', 'text'),
     read('data/guides.json'),
-    read('data/opening.json'),
+    read('data/translations/index.json'),
   ]);
-  const [chapterTitles, terms, guides, opening] = results;
+  const [chapterTitles, terms, guides, translatedChapters] = results;
   titles = chapterTitles;
   glossary = new Map(terms.trim().split('\n').map((line) => line.split('|')));
   const sorted = [...glossary.keys()].sort((a, b) => b.length - a.length);
   termPattern = new RegExp(sorted.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gu');
 
   renderRanges();
-  renderGuides(guides, opening);
+  renderGuides(guides, translatedChapters);
   search.addEventListener('input', renderIndex);
   annotationToggle.addEventListener('change', renderText);
   get('reader').addEventListener('click', (event) => {
