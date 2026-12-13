@@ -22,7 +22,8 @@ let activeBatch = 0;
 let activeChapter = 1;
 let currentText = null;
 let requestId = 0;
-let characterData = null;
+let characterData;
+let characterDataReady;
 const characterContent = get('character-content');
 const characterCount = get('character-count');
 
@@ -183,7 +184,17 @@ function attachTranslation(entry, n) {
   const retry = element('button', '重新載入譯文');
   retry.type = 'button';
   retry.hidden = true;
-  translation.append(heading, content, status, retry);
+  const map = element('details');
+  map.className = 'character-map translation-map';
+  map.hidden = true;
+  const count = element('span');
+  count.className = 'character-count';
+  const summary = element('summary', '本回人物關係圖');
+  summary.append(count);
+  const mapContent = element('div');
+  mapContent.className = 'character-content';
+  map.append(summary, mapContent);
+  translation.append(heading, map, content, status, retry);
   entry.append(translation);
 
   let loading;
@@ -199,6 +210,11 @@ function attachTranslation(entry, n) {
         return paragraph;
       }));
       status.textContent = '';
+      characterDataReady.then(() => {
+        if (!characterData) return;
+        renderCharacterMapFor(n, paragraphs, content, mapContent, count);
+        map.hidden = false;
+      });
     } catch (error) {
       status.textContent = '目前無法載入這一回的譯文。';
       retry.hidden = false;
@@ -285,10 +301,13 @@ function prepareCharacterData({ people, relationships }) {
 
 function renderCharacterMap() {
   if (!characterData || !currentText) return;
+  renderCharacterMapFor(activeChapter, currentText, original, characterContent, characterCount);
+}
 
+function renderCharacterMapFor(chapter, text, readingRegion, container, count) {
   const { aliases, pattern, relationships } = characterData;
   const people = new Map();
-  currentText.forEach((line, paragraph) => {
+  text.forEach((line, paragraph) => {
     for (const [alias] of line.matchAll(pattern)) {
       const name = aliases.get(alias);
       const person = people.get(name);
@@ -297,14 +316,14 @@ function renderCharacterMap() {
     }
   });
 
-  characterCount.textContent = `辨識到 ${people.size} 人`;
+  count.textContent = `辨識到 ${people.size} 人`;
   if (!people.size) {
-    characterContent.replaceChildren(element('p', '人物資料目前沒有辨識到本回的名字。'));
+    container.replaceChildren(element('p', '人物資料目前沒有辨識到本回的名字。'));
     return;
   }
 
   const edges = relationships.filter(([a, b, , since = 1]) =>
-    since <= activeChapter && people.has(a) && people.has(b));
+    since <= chapter && people.has(a) && people.has(b));
   const picker = element('div');
   picker.className = 'character-picker';
   picker.setAttribute('role', 'group');
@@ -321,7 +340,7 @@ function renderCharacterMap() {
     center.className = 'character-center';
     const jump = element('button', '跳到首次出現');
     jump.type = 'button';
-    jump.addEventListener('click', () => jumpToParagraph(original, person.paragraph));
+    jump.addEventListener('click', () => jumpToParagraph(readingRegion, person.paragraph));
     center.append(element('h4', person.label), jump);
 
     const connections = element('ul');
@@ -353,7 +372,7 @@ function renderCharacterMap() {
     picker.append(button);
   }
 
-  characterContent.replaceChildren(picker, graph);
+  container.replaceChildren(picker, graph);
   showPerson(edges[0]?.[0] ?? people.keys().next().value);
 }
 
@@ -431,7 +450,7 @@ function linkedChapter() {
 }
 
 async function init() {
-  read('data/characters.json').then((data) => {
+  characterDataReady = read('data/characters.json').then((data) => {
     characterData = prepareCharacterData(data);
     renderCharacterMap();
   }).catch((error) => {
